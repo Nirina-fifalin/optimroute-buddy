@@ -1,15 +1,14 @@
 import type { AlgoResult, Point } from "@/types";
-import { distance, pathDistance } from "@/lib/distance";
+import type { DistMatrix } from "@/lib/osrm";
 
-// A*-style search over the state space (current node + visited set) to find
-// the optimal Hamiltonian tour, using minimum-spanning-tree-free admissible
-// heuristic = sum of nearest unvisited edges from current. For small n this
-// returns optimal; for larger it remains quasi-optimal.
-export function aStar(points: Point[]): AlgoResult {
+// A* sur l'espace d'états (noeud courant + bitmask visités) avec heuristique
+// admissible = somme glouton des plus proches voisins restants.
+export function aStar(points: Point[], m: DistMatrix): AlgoResult {
   const start = performance.now();
   const n = points.length;
   const home = 0;
-  // heuristic: nearest-neighbor cost to complete tour from current
+  const fullMask = (1 << n) - 1;
+
   const heuristic = (cur: number, visited: number) => {
     let h = 0;
     let node = cur;
@@ -19,7 +18,7 @@ export function aStar(points: Point[]): AlgoResult {
       let bestI = -1;
       for (let i = 1; i < n; i++) {
         if (!(v & (1 << i))) {
-          const d = distance(points[node], points[i]);
+          const d = m[node][i];
           if (d < bestD) {
             bestD = d;
             bestI = i;
@@ -27,7 +26,7 @@ export function aStar(points: Point[]): AlgoResult {
         }
       }
       if (bestI === -1) {
-        h += distance(points[node], points[home]);
+        h += m[node][home];
         break;
       }
       h += bestD;
@@ -38,14 +37,11 @@ export function aStar(points: Point[]): AlgoResult {
   };
 
   type State = { node: number; visited: number; g: number; path: number[] };
-  const initial: State = { node: home, visited: 1, g: 0, path: [home] };
-  const open: State[] = [initial];
+  const open: State[] = [{ node: home, visited: 1, g: 0, path: [home] }];
   let best: number[] | null = null;
   let bestCost = Infinity;
-  const fullMask = (1 << n) - 1;
 
   while (open.length) {
-    // pick lowest f
     let bi = 0;
     let bf = Infinity;
     for (let i = 0; i < open.length; i++) {
@@ -59,7 +55,7 @@ export function aStar(points: Point[]): AlgoResult {
     if (bf >= bestCost) break;
     const s = open.splice(bi, 1)[0];
     if (s.visited === fullMask) {
-      const total = s.g + distance(points[s.node], points[home]);
+      const total = s.g + m[s.node][home];
       if (total < bestCost) {
         bestCost = total;
         best = [...s.path, home];
@@ -71,22 +67,22 @@ export function aStar(points: Point[]): AlgoResult {
         open.push({
           node: i,
           visited: s.visited | (1 << i),
-          g: s.g + distance(points[s.node], points[i]),
+          g: s.g + m[s.node][i],
           path: [...s.path, i],
         });
       }
     }
   }
 
-  const path = (best ?? [home, home]).map((i) => points[i]);
+  const idx = best ?? [home, home];
   return {
     name: "A* (heuristique)",
     key: "astar",
-    path,
-    distance: pathDistance(path),
+    path: idx.map((i) => points[i]),
+    distance: bestCost === Infinity ? 0 : bestCost,
     timeMs: performance.now() - start,
     complexity: "O(E log V)",
-    isOptimal: "Quasi-optimal avec heuristique euclidienne",
+    isOptimal: "Quasi-optimal avec heuristique routière",
     color: "#3ecf8e",
   };
 }

@@ -1,31 +1,35 @@
 import type { AlgoResult, Point } from "@/types";
-import { distance, pathDistance } from "@/lib/distance";
+import type { DistMatrix } from "@/lib/osrm";
 
-export function nearestNeighbor(points: Point[]): AlgoResult {
+export function nearestNeighbor(points: Point[], m: DistMatrix): AlgoResult {
   const start = performance.now();
-  const home = points[0];
-  const remaining = points.slice(1);
-  const path: Point[] = [home];
-  let current = home;
-  while (remaining.length > 0) {
-    let bestI = 0;
+  const n = points.length;
+  const visited = new Array(n).fill(false);
+  visited[0] = true;
+  const idx = [0];
+  let cur = 0;
+  let total = 0;
+  for (let step = 1; step < n; step++) {
+    let bestI = -1;
     let bestD = Infinity;
-    for (let i = 0; i < remaining.length; i++) {
-      const d = distance(current, remaining[i]);
-      if (d < bestD) {
-        bestD = d;
+    for (let i = 1; i < n; i++) {
+      if (!visited[i] && m[cur][i] < bestD) {
+        bestD = m[cur][i];
         bestI = i;
       }
     }
-    current = remaining.splice(bestI, 1)[0];
-    path.push(current);
+    visited[bestI] = true;
+    idx.push(bestI);
+    total += bestD;
+    cur = bestI;
   }
-  path.push(home);
+  total += m[cur][0];
+  idx.push(0);
   return {
     name: "Plus proche voisin",
     key: "nn",
-    path,
-    distance: pathDistance(path),
+    path: idx.map((i) => points[i]),
+    distance: total,
     timeMs: performance.now() - start,
     complexity: "O(n²)",
     isOptimal: "Approché (peut ne pas être optimal)",
