@@ -4,6 +4,7 @@ export type AlgoResult = {
   name: string;
   key: "brute" | "nn" | "astar";
   path: Point[];
+  geometry?: [number, number][];
   distance: number;
   timeMs: number;
   complexity: string;
