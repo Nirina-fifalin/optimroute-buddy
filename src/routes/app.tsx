@@ -154,7 +154,7 @@ function AppPage() {
           </div>
           {isRunning && (
             <div className="text-center py-8 text-muted-foreground mono">
-              exécution des 3 algorithmes…
+              {status || "exécution…"}
             </div>
           )}
           {results && (
