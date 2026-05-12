@@ -39,7 +39,7 @@ function AppPage() {
     scalability: 20,
     simplicity: 10,
   });
-  const { results, isRunning, run, reset } = useAlgorithms();
+  const { results, isRunning, status, run, reset } = useAlgorithms();
   const { rows, winner, total } = useWsam(results, weights);
 
   const addPoint = (lat: number, lng: number) => {

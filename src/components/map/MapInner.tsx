@@ -83,11 +83,15 @@ export function MapInner({
       {results?.map((r) => (
         <Polyline
           key={r.key}
-          positions={r.path.map((p) => [p.lat, p.lng] as [number, number])}
+          positions={
+            r.geometry && r.geometry.length > 1
+              ? r.geometry
+              : r.path.map((p) => [p.lat, p.lng] as [number, number])
+          }
           pathOptions={{
             color: r.color,
-            weight: r.key === "astar" ? 4 : 3,
-            opacity: 0.85,
+            weight: r.key === "astar" ? 5 : 3,
+            opacity: 0.8,
             dashArray: dashByKey[r.key],
           }}
         />
