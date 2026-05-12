@@ -33,6 +33,9 @@ const defaultPoints: Point[] = [
 function AppPage() {
   const [points, setPoints] = useState<Point[]>([]);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [selectedAlgo, setSelectedAlgo] = useState<"all" | "brute" | "nn" | "astar">("all");
+  const [animationSpeed, setAnimationSpeed] = useState<number>(200);
+  const [animationResetKey, setAnimationResetKey] = useState<number>(0);
   const [weights, setWeights] = useState<Weights>({
     speed: 40,
     quality: 30,
@@ -40,6 +43,8 @@ function AppPage() {
     simplicity: 10,
   });
   const { results, isRunning, status, run, reset } = useAlgorithms();
+  const selectedResults =
+    selectedAlgo === "all" ? results : results?.filter((r) => r.key === selectedAlgo);
   const { rows, winner, total } = useWsam(results, weights);
 
   const addPoint = (lat: number, lng: number) => {
@@ -60,7 +65,11 @@ function AppPage() {
   const clearAll = () => {
     setPoints([]);
     reset();
+    setSelectedAlgo("all");
     setStep(1);
+  };
+  const resetAnimation = () => {
+    // This will be passed to MapCanvas to reset animation indices
   };
 
   const canRun = points.length >= 4; // domicile + min 3 magasins
@@ -144,14 +153,62 @@ function AppPage() {
 
       {step === 2 && (
         <section className="flex-1 p-4 space-y-4">
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="mono text-xs text-muted-foreground">Visualiser :</span>
+            {([
+              { key: "all", label: "Tous" },
+              { key: "brute", label: "Force brute" },
+              { key: "nn", label: "Plus proche voisin" },
+              { key: "astar", label: "A*" },
+            ] as const).map((algo) => (
+              <button
+                key={algo.key}
+                onClick={() => setSelectedAlgo(algo.key)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  selectedAlgo === algo.key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-card text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {algo.label}
+              </button>
+            ))}
+          </div>
+
+          {selectedResults && selectedResults.length > 0 && (
+            <div className="flex flex-wrap gap-4 items-center p-3 bg-muted/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <span className="mono text-xs text-muted-foreground">Vitesse animation:</span>
+                <input
+                  type="range"
+                  min="50"
+                  max="1000"
+                  step="50"
+                  value={animationSpeed}
+                  onChange={(e) => setAnimationSpeed(Number(e.target.value))}
+                  className="w-20"
+                />
+                <span className="mono text-xs text-muted-foreground">{animationSpeed}ms</span>
+              </div>
+              <button
+                onClick={() => setAnimationResetKey(prev => prev + 1)}
+                className="rounded border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted transition"
+              >
+                Réinitialiser animation
+              </button>
+            </div>
+          )}
+
           <div className="h-[55vh] min-h-[400px]">
-            <MapCanvas points={points} onAdd={() => {}} results={results} />
+            <MapCanvas points={points} onAdd={() => {}} results={selectedResults} animationSpeed={animationSpeed} animationResetKey={animationResetKey} />
           </div>
+
           <div className="flex flex-wrap gap-3 text-xs mono">
-            <Legend color="var(--brute)" label="Force brute (pointillé)" />
-            <Legend color="var(--nn)" label="Plus proche voisin (tirets)" />
-            <Legend color="var(--astar)" label="A* (continu)" />
+            {(selectedResults ?? results ?? []).map((r) => (
+              <Legend key={r.key} color={r.color} label={r.name} />
+            ))}
           </div>
+
           {isRunning && (
             <div className="text-center py-8 text-muted-foreground mono">
               {status || "exécution…"}
@@ -160,7 +217,9 @@ function AppPage() {
           {results && (
             <>
               <div className="grid md:grid-cols-3 gap-4">
-                {results.map((r) => <AlgoCard key={r.key} r={r} />)}
+                {(selectedResults ?? []).map((r) => (
+                  <AlgoCard key={r.key} r={r} />
+                ))}
               </div>
               <div className="flex justify-end">
                 <button

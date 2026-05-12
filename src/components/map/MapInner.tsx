@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -24,6 +25,20 @@ const shopIcon = (n: number) =>
     iconAnchor: [14, 14],
   });
 
+const movingPointIcon = (color: string) =>
+  L.divIcon({
+    className: "moving-point",
+    html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px ${color};animation:pulse 1s ease-in-out infinite"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+
+const dashByKey: Record<string, string | undefined> = {
+  brute: "2 6",
+  nn: "10 6",
+  astar: undefined,
+};
+
 function ClickHandler({ onAdd }: { onAdd: (lat: number, lng: number) => void }) {
   useMapEvents({
     click(e) {
@@ -33,23 +48,48 @@ function ClickHandler({ onAdd }: { onAdd: (lat: number, lng: number) => void }) 
   return null;
 }
 
-const dashByKey: Record<string, string | undefined> = {
-  brute: "2 6",
-  nn: "10 6",
-  astar: undefined,
-};
-
 export function MapInner({
   points,
   onAdd,
   onRemove,
   results,
+  animationSpeed = 200,
+  animationResetKey,
 }: {
   points: Point[];
   onAdd: (lat: number, lng: number) => void;
   onRemove?: (id: string) => void;
   results?: AlgoResult[] | null;
+  animationSpeed?: number;
+  animationResetKey?: number;
 }) {
+  const [animationIndices, setAnimationIndices] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setAnimationIndices({});
+  }, [animationResetKey]);
+
+  useEffect(() => {
+    if (!results) return;
+
+    const interval = setInterval(() => {
+      setAnimationIndices((prev) => {
+        const newIndices: Record<string, number> = {};
+        results.forEach((r) => {
+          const positions =
+            r.geometry && r.geometry.length > 1
+              ? r.geometry
+              : r.path.map((p) => [p.lat, p.lng] as [number, number]);
+          const currentIndex = prev[r.key] ?? 0;
+          newIndices[r.key] = (currentIndex + 1) % positions.length;
+        });
+        return newIndices;
+      });
+    }, animationSpeed);
+
+    return () => clearInterval(interval);
+  }, [results, animationSpeed, animationResetKey]);
+
   return (
     <MapContainer
       center={[-18.91, 47.5362]}
@@ -80,22 +120,36 @@ export function MapInner({
           </Popup>
         </Marker>
       ))}
-      {results?.map((r) => (
-        <Polyline
-          key={r.key}
-          positions={
-            r.geometry && r.geometry.length > 1
-              ? r.geometry
-              : r.path.map((p) => [p.lat, p.lng] as [number, number])
-          }
-          pathOptions={{
-            color: r.color,
-            weight: r.key === "astar" ? 5 : 3,
-            opacity: 0.8,
-            dashArray: dashByKey[r.key],
-          }}
-        />
-      ))}
+      {results?.map((r) => {
+        const positions =
+          r.geometry && r.geometry.length > 1
+            ? r.geometry
+            : r.path.map((p) => [p.lat, p.lng] as [number, number]);
+
+        const currentIndex = animationIndices[r.key] ?? 0;
+        const currentPosition = positions[currentIndex];
+
+        return (
+          <div key={r.key}>
+            <Polyline
+              positions={positions}
+              pathOptions={{
+                color: r.color,
+                weight: r.key === "astar" ? 5 : 3,
+                opacity: 0.9,
+                dashArray: dashByKey[r.key],
+              }}
+            />
+            {currentPosition && (
+              <Marker
+                position={currentPosition}
+                icon={movingPointIcon(r.color)}
+                interactive={false}
+              />
+            )}
+          </div>
+        );
+      })}
     </MapContainer>
   );
 }

@@ -6,11 +6,15 @@ export function MapCanvas({
   onAdd,
   onRemove,
   results,
+  animationSpeed,
+  animationResetKey,
 }: {
   points: Point[];
   onAdd: (lat: number, lng: number) => void;
   onRemove?: (id: string) => void;
   results?: AlgoResult[] | null;
+  animationSpeed?: number;
+  animationResetKey?: number;
 }) {
   const [mounted, setMounted] = useState(false);
   const [Comp, setComp] = useState<React.ComponentType<any> | null>(null);
@@ -27,5 +31,5 @@ export function MapCanvas({
       </div>
     );
   }
-  return <Comp points={points} onAdd={onAdd} onRemove={onRemove} results={results} />;
+  return <Comp points={points} onAdd={onAdd} onRemove={onRemove} results={results} animationSpeed={animationSpeed} animationResetKey={animationResetKey} />;
 }
